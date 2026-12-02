@@ -11,14 +11,6 @@ class FlightService {
   DateTime daysFromToday(int days) =>
       DateTime(today.year, today.month, today.day + days);
 
-  DateTime get demoDeparture {
-    final figmaDate = DateTime(2026, 12, 23);
-    return figmaDate.isAfter(daysFromToday(7)) ? figmaDate : daysFromToday(14);
-  }
-
-  DateTime get demoReturn =>
-      DateTime(demoDeparture.year, demoDeparture.month, demoDeparture.day + 16);
-
   late final List<Offer> offers = List.unmodifiable([
     Offer(
       Airport.cali,

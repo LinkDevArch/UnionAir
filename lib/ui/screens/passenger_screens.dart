@@ -22,22 +22,29 @@ class SeatScreen extends StatefulWidget {
 
 class _SeatScreenState extends State<SeatScreen> {
   int _leg = 0;
+  int _traveler = 0;
 
   @override
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final flight = draft.flights[_leg];
-    final selected = draft.seats[flight.inventoryKey];
+    final selected = draft.seatFor(flight, _traveler);
+    final assigned = draft.seatsFor(flight);
+    final passengerCount = draft.query.passengerCount;
 
     void proceed() {
-      final missingLeg = draft.flights.indexWhere(
-        (option) => draft.seats[option.inventoryKey] == null,
-      );
-      if (missingLeg != -1) {
-        setState(() => _leg = missingLeg);
-      } else {
-        widget.onContinue();
+      for (final (leg, option) in draft.flights.indexed) {
+        for (var traveler = 0; traveler < passengerCount; traveler++) {
+          if (draft.seatFor(option, traveler) == null) {
+            setState(() {
+              _leg = leg;
+              _traveler = traveler;
+            });
+            return;
+          }
+        }
       }
+      widget.onContinue();
     }
 
     return AppPage(
@@ -86,6 +93,19 @@ class _SeatScreenState extends State<SeatScreen> {
               labels: const ['Ida', 'Regreso'],
               index: _leg,
               onChange: (value) => setState(() => _leg = value),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (passengerCount > 1) ...[
+            Copy('Pasajero ${_traveler + 1} de $passengerCount', size: 13),
+            const SizedBox(height: 6),
+            Segments(
+              labels: [
+                for (var index = 0; index < passengerCount; index++)
+                  '${index + 1}${draft.seatFor(flight, index) == null ? '' : ' ✓'}',
+              ],
+              index: _traveler,
+              onChange: (value) => setState(() => _traveler = value),
             ),
             const SizedBox(height: 10),
           ],
@@ -150,13 +170,19 @@ class _SeatScreenState extends State<SeatScreen> {
                               child: _Seat(
                                 seat: '$row$letter',
                                 selected: selected == '$row$letter',
-                                available: widget.service.isSeatAvailable(
-                                  flight,
-                                  '$row$letter',
-                                ),
+                                available:
+                                    selected == '$row$letter' ||
+                                    (!assigned.contains('$row$letter') &&
+                                        widget.service.isSeatAvailable(
+                                          flight,
+                                          '$row$letter',
+                                        )),
                                 onSelect: () => setState(
-                                  () => draft.seats[flight.inventoryKey] =
-                                      '$row$letter',
+                                  () => draft.selectSeat(
+                                    flight,
+                                    _traveler,
+                                    '$row$letter',
+                                  ),
                                 ),
                               ),
                             ),
@@ -273,38 +299,40 @@ class _Seat extends StatelessWidget {
               : 'ocupado'}',
       child: Material(
         color: Colors.transparent,
-        child: PressFeedback(
-          builder: (states) => InkWell(
-            statesController: states,
-            borderRadius: BorderRadius.circular(6),
-            onTap: available ? onSelect : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-              child: AnimatedContainer(
-                duration: motionDuration(context, motionQuick),
-                curve: motionEase,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: available && !selected
-                        ? const Color(0xFFA6B6CB)
-                        : color,
-                  ),
+        child: TapSurface(
+          borderRadius: BorderRadius.circular(6),
+          tint: selected ? Colors.white : blue,
+          onTap: available
+              ? () {
+                  if (selected) return;
+                  playSelectionFeedback();
+                  onSelect();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+            child: Ink(
+              height: 28,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: available && !selected
+                      ? const Color(0xFFA6B6CB)
+                      : color,
                 ),
-                child: Center(
-                  child: ExcludeSemantics(
-                    child: Copy(
-                      selected
-                          ? seat
-                          : available
-                          ? ''
-                          : '×',
-                      size: 12,
-                      weight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+              ),
+              child: Center(
+                child: ExcludeSemantics(
+                  child: Copy(
+                    selected
+                        ? seat
+                        : available
+                        ? ''
+                        : '×',
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -332,38 +360,22 @@ class PassengerScreen extends StatefulWidget {
 class _PassengerScreenState extends State<PassengerScreen> {
   bool _validationAttempted = false;
   final _form = GlobalKey<FormState>();
-  late final _first = TextEditingController(
-    text: widget.draft.passenger?.firstName,
-  );
-  late final _last = TextEditingController(
-    text: widget.draft.passenger?.lastName,
-  );
-  late final _document = TextEditingController(
-    text: widget.draft.passenger?.document,
-  );
-  late final _email = TextEditingController(
-    text: widget.draft.passenger?.email,
-  );
-  late final _phone = TextEditingController(
-    text: widget.draft.passenger?.phone,
-  );
+  late final _travelers = widget.draft.passengers
+      .map(_PassengerFields.new)
+      .toList();
 
   @override
   void dispose() {
-    for (final controller in [_first, _last, _document, _email, _phone]) {
-      controller.dispose();
+    for (final traveler in _travelers) {
+      traveler.dispose();
     }
     super.dispose();
   }
 
   void _save() {
-    widget.draft.passenger = Passenger(
-      _first.text.trim(),
-      _last.text.trim(),
-      _document.text.trim(),
-      _email.text.trim(),
-      _phone.text.trim(),
-    );
+    for (final (index, traveler) in _travelers.indexed) {
+      widget.draft.passengers[index] = traveler.read();
+    }
   }
 
   void _onFormChanged() {
@@ -388,11 +400,13 @@ class _PassengerScreenState extends State<PassengerScreen> {
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_validationAttempted && draft.passenger?.isValid != true) ...[
+          if (_validationAttempted && !draft.hasPassengerDetails) ...[
             Semantics(
               liveRegion: true,
-              child: const Copy(
-                'Revisa los datos del pasajero.',
+              child: Copy(
+                _travelers.length == 1
+                    ? 'Revisa los datos del pasajero.'
+                    : 'Revisa los datos de los pasajeros.',
                 size: 12,
                 color: danger,
               ),
@@ -408,60 +422,26 @@ class _PassengerScreenState extends State<PassengerScreen> {
         secondFlex: 5,
         mobileGap: 23,
         first: [
-          const Heading(
-            'Datos del pasajero',
+          Heading(
+            _travelers.length == 1
+                ? 'Datos del pasajero'
+                : 'Datos de los pasajeros',
             subtitle: 'Completa la información para tu reserva',
           ),
           const SizedBox(height: 16),
-          Panel(
-            child: Form(
-              key: _form,
-              onChanged: _onFormChanged,
-              autovalidateMode: _validationAttempted
-                  ? AutovalidateMode.onUserInteraction
-                  : AutovalidateMode.disabled,
-              child: Column(
-                children: [
-                  _field(
-                    'Nombres',
-                    'Ana',
-                    _first,
-                    (value) => value.length >= 2,
-                    'Ingresa los nombres.',
-                  ),
-                  _field(
-                    'Apellidos',
-                    'Torres',
-                    _last,
-                    (value) => value.length >= 2,
-                    'Ingresa los apellidos.',
-                  ),
-                  _field(
-                    'Documento',
-                    'Número de documento',
-                    _document,
-                    Passenger.validDocument,
-                    'Ingresa entre 5 y 20 letras o números.',
-                  ),
-                  _field(
-                    'Correo electrónico',
-                    'nombre@correo.com',
-                    _email,
-                    Passenger.validEmail,
-                    'Ingresa un correo válido.',
-                    keyboard: TextInputType.emailAddress,
-                  ),
-                  _field(
-                    'Teléfono',
-                    '+57 300 555 0100',
-                    _phone,
-                    Passenger.validPhone,
-                    'Ingresa un teléfono válido.',
-                    keyboard: TextInputType.phone,
-                    last: true,
-                  ),
+          Form(
+            key: _form,
+            onChanged: _onFormChanged,
+            autovalidateMode: _validationAttempted
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
+            child: Column(
+              children: [
+                for (final (index, traveler) in _travelers.indexed) ...[
+                  if (index > 0) const SizedBox(height: 12),
+                  _travelerPanel(traveler, index),
                 ],
-              ),
+              ],
             ),
           ),
         ],
@@ -498,6 +478,56 @@ class _PassengerScreenState extends State<PassengerScreen> {
       ),
     );
   }
+
+  Widget _travelerPanel(_PassengerFields traveler, int index) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_travelers.length > 1) ...[
+          Heading('Pasajero ${index + 1}', size: 16),
+          const SizedBox(height: 10),
+        ],
+        _field(
+          'Nombres',
+          'Ana',
+          traveler.first,
+          (value) => value.length >= 2,
+          'Ingresa los nombres.',
+        ),
+        _field(
+          'Apellidos',
+          'Torres',
+          traveler.last,
+          (value) => value.length >= 2,
+          'Ingresa los apellidos.',
+        ),
+        _field(
+          'Documento',
+          'Número de documento',
+          traveler.document,
+          Passenger.validDocument,
+          'Ingresa entre 5 y 20 letras o números.',
+        ),
+        _field(
+          'Correo electrónico',
+          'nombre@correo.com',
+          traveler.email,
+          Passenger.validEmail,
+          'Ingresa un correo válido.',
+          keyboard: TextInputType.emailAddress,
+        ),
+        _field(
+          'Teléfono',
+          '+57 300 555 0100',
+          traveler.phone,
+          Passenger.validPhone,
+          'Ingresa un teléfono válido.',
+          keyboard: TextInputType.phone,
+          last: index == _travelers.length - 1,
+        ),
+      ],
+    ),
+  );
 
   Widget _field(
     String label,
@@ -545,6 +575,35 @@ class _PassengerScreenState extends State<PassengerScreen> {
   }
 }
 
+class _PassengerFields {
+  _PassengerFields(Passenger? passenger)
+    : first = TextEditingController(text: passenger?.firstName),
+      last = TextEditingController(text: passenger?.lastName),
+      document = TextEditingController(text: passenger?.document),
+      email = TextEditingController(text: passenger?.email),
+      phone = TextEditingController(text: passenger?.phone);
+
+  final TextEditingController first;
+  final TextEditingController last;
+  final TextEditingController document;
+  final TextEditingController email;
+  final TextEditingController phone;
+
+  Passenger read() => Passenger(
+    first.text.trim(),
+    last.text.trim(),
+    document.text.trim(),
+    email.text.trim(),
+    phone.text.trim(),
+  );
+
+  void dispose() {
+    for (final controller in [first, last, document, email, phone]) {
+      controller.dispose();
+    }
+  }
+}
+
 class _BaggageOption extends StatelessWidget {
   const _BaggageOption({
     required this.baggage,
@@ -559,13 +618,17 @@ class _BaggageOption extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     selected: selected,
     child: Material(
-      color: selected ? Colors.white : fieldColor,
+      color: selected ? paleBlue : fieldColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: selected ? blue : Colors.transparent),
       ),
-      child: InkWell(
-        onTap: onSelect,
+      child: TapSurface(
+        onTap: () {
+          if (selected) return;
+          playSelectionFeedback();
+          onSelect();
+        },
         borderRadius: BorderRadius.circular(10),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

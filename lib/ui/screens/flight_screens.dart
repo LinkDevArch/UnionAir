@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/flight_service.dart';
 import '../../domain/travel.dart';
 import '../design.dart';
+import '../motion.dart';
 
 class FlightResultsScreen extends StatefulWidget {
   const FlightResultsScreen({
@@ -119,7 +120,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
                   const SizedBox(height: 7),
                   Row(
                     children: [
-                      const Expanded(child: _SummaryCell('user', '1 adulto')),
+                      Expanded(child: _SummaryCell('user', query.partyLabel)),
                       const SizedBox(width: 7),
                       Expanded(
                         child: _SummaryCell('seat', query.travelClass.label),
@@ -185,6 +186,7 @@ class _FlightResultsScreenState extends State<FlightResultsScreen> {
                 padding: const EdgeInsets.only(bottom: 11),
                 child: _FlightCard(
                   flight: flight,
+                  passengerCount: query.passengerCount,
                   selected: selected?.inventoryKey == flight.inventoryKey,
                   onSelect: () => setState(
                     () => draft.selectFlight(flight, isReturn: _returning),
@@ -225,10 +227,12 @@ class _SummaryCell extends StatelessWidget {
 class _FlightCard extends StatelessWidget {
   const _FlightCard({
     required this.flight,
+    required this.passengerCount,
     required this.selected,
     required this.onSelect,
   });
   final Flight flight;
+  final int passengerCount;
   final bool selected;
   final VoidCallback onSelect;
 
@@ -240,6 +244,7 @@ class _FlightCard extends StatelessWidget {
       children: [
         Panel(
           radius: 15,
+          color: selected ? const Color(0xFFF1F7FF) : Colors.white,
           outline: selected || recommended ? blue : borderColor,
           padding: const EdgeInsets.fromLTRB(13, 11, 13, 10),
           child: Column(
@@ -308,9 +313,13 @@ class _FlightCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Copy('Desde', size: 10, color: muted),
                         Copy(
-                          money(flight.basePrice),
+                          passengerCount == 1 ? 'Desde' : 'Desde · grupo',
+                          size: 10,
+                          color: muted,
+                        ),
+                        Copy(
+                          money(flight.basePrice * passengerCount),
                           size: 17,
                           color: blue,
                           weight: FontWeight.w600,
@@ -321,7 +330,11 @@ class _FlightCard extends StatelessWidget {
                   Flexible(
                     child: ActionButton(
                       selected ? 'Seleccionado' : 'Seleccionar',
-                      onSelect,
+                      () {
+                        if (selected) return;
+                        playSelectionFeedback();
+                        onSelect();
+                      },
                       height: 34,
                       fontSize: 11,
                       radius: 10,
@@ -429,12 +442,12 @@ class _FareScreenState extends State<FareScreen> {
           ),
         ],
         second: [
-          const Row(
+          Row(
             children: [
-              Expanded(child: Heading('Elige tu tarifa', size: 21)),
-              ArtIcon('user', size: 19, color: muted),
-              SizedBox(width: 5),
-              Copy('1 adulto', size: 11, color: muted),
+              const Expanded(child: Heading('Elige tu tarifa', size: 21)),
+              const ArtIcon('user', size: 19, color: muted),
+              const SizedBox(width: 5),
+              Copy(draft.query.partyLabel, size: 11, color: muted),
             ],
           ),
           const SizedBox(height: 14),
@@ -443,7 +456,7 @@ class _FareScreenState extends State<FareScreen> {
               padding: const EdgeInsets.only(bottom: 14),
               child: _FareCard(
                 fare: fare,
-                price: fare.price(outbound),
+                price: fare.price(outbound) * draft.query.passengerCount,
                 selected: draft.fare == fare,
                 onSelect: () => setState(() => draft.fare = fare),
               ),
@@ -471,6 +484,7 @@ class _FareCard extends StatelessWidget {
     clipBehavior: Clip.none,
     children: [
       Panel(
+        color: selected ? const Color(0xFFF1F7FF) : Colors.white,
         outline: selected ? blue : borderColor,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 19),
         radius: 17,
@@ -529,7 +543,11 @@ class _FareCard extends StatelessWidget {
                   width: 86,
                   child: ActionButton(
                     selected ? 'Elegida ✓' : 'Elegir',
-                    onSelect,
+                    () {
+                      if (selected) return;
+                      playSelectionFeedback();
+                      onSelect();
+                    },
                     fontSize: 11,
                     height: 36,
                     outline: selected,

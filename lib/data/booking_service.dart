@@ -24,7 +24,7 @@ class BookingService {
     return !_bookings.any(
       (entry) =>
           entry.booking.status != TripStatus.canceled &&
-          entry.booking.seats[flight.inventoryKey] == seat,
+          (entry.booking.seats[flight.inventoryKey]?.contains(seat) ?? false),
     );
   }
 
@@ -50,18 +50,21 @@ class BookingService {
         'Selecciona los vuelos de todos los trayectos.',
       );
     }
-    if (draft.fare == null || draft.passenger?.isValid != true) {
+    if (draft.fare == null || !draft.hasPassengerDetails) {
       throw const BookingException(
-        'Completa la tarifa y los datos del pasajero.',
+        'Completa la tarifa y los datos de cada pasajero.',
       );
     }
+    final seats = <String, List<String>>{};
     for (final flight in draft.flights) {
-      final seat = draft.seats[flight.inventoryKey];
-      if (seat == null || !isSeatAvailable(flight, seat)) {
+      final assigned = draft.seatsFor(flight);
+      if (assigned.toSet().length != draft.query.passengerCount ||
+          assigned.any((seat) => !isSeatAvailable(flight, seat))) {
         throw const BookingException(
-          'Elige un asiento disponible para cada trayecto.',
+          'Elige un asiento disponible por pasajero y trayecto.',
         );
       }
+      seats[flight.inventoryKey] = assigned;
     }
 
     final index = _confirmedDrafts.length;
@@ -71,9 +74,9 @@ class BookingService {
     final booking = Booking(
       reference: reference,
       flights: draft.flights,
-      seats: draft.seats,
+      seats: seats,
       fare: draft.fare!,
-      passenger: draft.passenger!,
+      passengers: draft.passengers.whereType<Passenger>().toList(),
       baggage: draft.baggage,
       total: draft.total,
       status: TripStatus.confirmed,
@@ -136,9 +139,11 @@ class BookingService {
         booking: Booking(
           reference: reference,
           flights: [flight],
-          seats: {flight.inventoryKey: '5B'},
+          seats: {
+            flight.inventoryKey: ['5B'],
+          },
           fare: Fare.basic,
-          passenger: passenger,
+          passengers: [passenger],
           baggage: Baggage.none,
           total: 229800,
           status: status,

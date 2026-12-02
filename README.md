@@ -18,7 +18,7 @@ En Chrome, ejecuta `flutter run -d chrome`.
 | Correo | `demo@unionair.com` |
 | Contraseña | `UnionAir2026` |
 
-La cuenta de demostración incluye un viaje próximo y uno completado. El flujo preselecciona Cali–Bogotá. Para recorrer la reserva de ida y vuelta, elige el vuelo de las 10:10, el regreso de las 17:40, la tarifa Plus y un asiento disponible por trayecto. Completa el pasajero con datos ficticios. La confirmación aparece en **Mis viajes** y puede cancelarse desde el detalle hasta antes de la hora de salida del vuelo de ida, incluso si sale hoy. Si intentas salir de Resultados después de seleccionar un vuelo, la app te pregunta si quieres descartar la reserva en curso.
+La cuenta de demostración incluye un viaje próximo y uno completado. Para recorrer la reserva de ida y vuelta, busca Cali–Bogotá con dos fechas futuras dentro de los próximos 120 días, 1 adulto y clase Económica. Elige el vuelo de las 10:10, el regreso de las 17:40, la tarifa Plus y un asiento disponible por trayecto. Completa el pasajero con datos ficticios. La confirmación aparece en **Mis viajes** y puede cancelarse desde el detalle hasta antes de la hora de salida del vuelo de ida, incluso si sale hoy. Si intentas salir de Resultados después de seleccionar un vuelo, la app te pregunta si quieres descartar la reserva en curso.
 
 ## Arquitectura y organización
 

@@ -37,7 +37,11 @@ class ReviewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Panel(child: _LabeledIcon('user', 'Pasajero', draft.passenger!.name)),
+          Panel(
+            child: _PassengerList(
+              passengers: draft.passengers.whereType<Passenger>().toList(),
+            ),
+          ),
           const SizedBox(height: 14),
           Panel(
             padding: const EdgeInsets.all(10),
@@ -47,9 +51,9 @@ class ReviewScreen extends StatelessWidget {
                 const SizedBox(height: 5),
                 _DetailRow(
                   'seat',
-                  'Asiento',
+                  draft.query.passengerCount == 1 ? 'Asiento' : 'Asientos',
                   draft.flights
-                      .map((flight) => draft.seats[flight.inventoryKey]!)
+                      .map((flight) => draft.seatsFor(flight).join(', '))
                       .join(' · '),
                 ),
                 const SizedBox(height: 5),
@@ -69,15 +73,12 @@ class ReviewScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
             child: Column(
               children: [
-                LabelValue(
-                  'Vuelo ida',
-                  money(draft.fare!.price(draft.outbound!)),
-                ),
+                LabelValue('Vuelo ida', money(draft.priceFor(draft.outbound!))),
                 if (draft.inbound != null) ...[
                   const Divider(height: 12, color: borderColor),
                   LabelValue(
                     'Vuelo regreso',
-                    money(draft.fare!.price(draft.inbound!)),
+                    money(draft.priceFor(draft.inbound!)),
                   ),
                 ],
                 const Divider(height: 12, color: borderColor),
@@ -194,11 +195,20 @@ class ConfirmedScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
               ],
-              InfoTile('Pasajero', booking.passenger.name, icon: 'user'),
+              for (final (index, passenger) in booking.passengers.indexed) ...[
+                if (index > 0) const SizedBox(height: 7),
+                InfoTile(
+                  booking.passengers.length == 1
+                      ? 'Pasajero'
+                      : 'Pasajero ${index + 1}',
+                  passenger.name,
+                  icon: 'user',
+                ),
+              ],
               const SizedBox(height: 7),
               InfoTile(
-                'Asiento',
-                booking.flights.map(booking.seatFor).join(' · '),
+                booking.passengers.length == 1 ? 'Asiento' : 'Asientos',
+                booking.flights.map(booking.seatLabel).join(' · '),
                 icon: 'seat',
               ),
             ],
@@ -314,7 +324,7 @@ class _TripCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: Colors.white,
     borderRadius: BorderRadius.circular(20),
-    child: InkWell(
+    child: TapSurface(
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
       child: Padding(
@@ -417,9 +427,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       'UnionAir · Constancia de demostración',
       'Reserva ${booking.reference}',
       'Estado ${booking.status.label}',
-      'Pasajero ${booking.passenger.name}',
+      for (final (index, passenger) in booking.passengers.indexed)
+        'Pasajero ${index + 1} · ${passenger.name}',
       for (final flight in booking.flights)
-        '${flight.route} · ${dateLabel(flight.date, year: true)} · ${flight.timeRange} · Asiento ${booking.seatFor(flight)}',
+        '${flight.route} · ${dateLabel(flight.date, year: true)} · ${flight.timeRange} · ${booking.passengers.length == 1 ? 'Asiento' : 'Asientos'} ${booking.seatLabel(flight)}',
       'Tarifa ${booking.fare.label}',
       'Equipaje adicional ${booking.baggage.label}',
       'Total simulado ${money(booking.total)}',
@@ -508,7 +519,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     _ItineraryLeg(
                       flight: flight,
                       returning: index > 0,
-                      seat: booking.seatFor(flight),
+                      seat: booking.seatLabel(flight),
+                      group: booking.passengers.length > 1,
                     ),
                   ],
                 ],
@@ -516,11 +528,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             ),
             const SizedBox(height: 12),
             Panel(
-              child: _LabeledIcon(
-                'user',
-                booking.passenger.email,
-                booking.passenger.name,
-                valueFirst: true,
+              child: _PassengerList(
+                passengers: booking.passengers,
+                showContact: true,
               ),
             ),
           ],
@@ -587,10 +597,12 @@ class _ItineraryLeg extends StatelessWidget {
     required this.flight,
     required this.returning,
     this.seat,
+    this.group = false,
   });
   final Flight flight;
   final bool returning;
   final String? seat;
+  final bool group;
 
   @override
   Widget build(BuildContext context) {
@@ -635,7 +647,7 @@ class _ItineraryLeg extends StatelessWidget {
             ),
             _IconText('clock', flight.timeRange),
             if (seat case final selected?)
-              _IconText('seat', 'Asiento $selected'),
+              _IconText('seat', '${group ? 'Asientos' : 'Asiento'} $selected'),
           ],
         ),
       ],
@@ -655,6 +667,32 @@ class _IconText extends StatelessWidget {
       ArtIcon(icon, size: 17, color: muted),
       const SizedBox(width: 6),
       Copy(text, size: 11, color: muted),
+    ],
+  );
+}
+
+class _PassengerList extends StatelessWidget {
+  const _PassengerList({required this.passengers, this.showContact = false});
+
+  final List<Passenger> passengers;
+  final bool showContact;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (index, passenger) in passengers.indexed) ...[
+        if (index > 0) const Divider(height: 18, color: borderColor),
+        _LabeledIcon(
+          'user',
+          showContact
+              ? passenger.email
+              : passengers.length == 1
+              ? 'Pasajero'
+              : 'Pasajero ${index + 1}',
+          passenger.name,
+          valueFirst: showContact,
+        ),
+      ],
     ],
   );
 }

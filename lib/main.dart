@@ -289,7 +289,7 @@ class _Tab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: InkWell(
+      child: TapSurface(
         onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -329,18 +329,22 @@ class _DesktopTab extends StatelessWidget {
     final color = selected ? blue : muted;
     return Semantics(
       selected: selected,
-      child: TextButton.icon(
-        onPressed: onTap,
-        icon: ArtIcon(icon, size: 22, color: color),
-        label: Text(label),
-        style: TextButton.styleFrom(
-          foregroundColor: color,
-          backgroundColor: selected ? paleBlue : null,
-          alignment: AlignmentDirectional.centerStart,
-          minimumSize: const Size(0, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+      child: PressFeedback(
+        pressedScale: .98,
+        builder: (states) => TextButton.icon(
+          onPressed: onTap,
+          statesController: states,
+          icon: ArtIcon(icon, size: 22, color: color),
+          label: Text(label),
+          style: TextButton.styleFrom(
+            foregroundColor: color,
+            backgroundColor: selected ? paleBlue : null,
+            alignment: AlignmentDirectional.centerStart,
+            minimumSize: const Size(0, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
       ),

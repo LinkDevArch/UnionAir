@@ -64,11 +64,17 @@ enum TripStatus {
 }
 
 class FlightQuery {
+  static const passengerOptions = [1, 2, 3, 4];
+
+  static String passengerLabel(int count) =>
+      count == 1 ? '1 adulto' : '$count adultos';
+
   const FlightQuery({
     required this.origin,
     required this.destination,
     required this.departure,
     required this.travelClass,
+    required this.passengerCount,
     this.returnDate,
   });
 
@@ -77,11 +83,16 @@ class FlightQuery {
   final DateTime departure;
   final DateTime? returnDate;
   final Cabin travelClass;
+  final int passengerCount;
 
   bool get roundTrip => returnDate != null;
   String get typeLabel => roundTrip ? 'Ida y vuelta' : 'Solo ida';
+  String get partyLabel => passengerLabel(passengerCount);
 
   String? validate(DateTime today) {
+    if (!passengerOptions.contains(passengerCount)) {
+      return 'Selecciona una cantidad válida de pasajeros.';
+    }
     if (origin == destination) {
       return 'Selecciona un origen y un destino distintos.';
     }
@@ -184,26 +195,46 @@ class Passenger {
 }
 
 class BookingDraft {
-  BookingDraft(this.query);
+  BookingDraft(this.query)
+    : passengers = List<Passenger?>.filled(query.passengerCount, null);
 
   final FlightQuery query;
   Flight? outbound;
   Flight? inbound;
   Fare? fare;
-  Passenger? passenger;
+  final List<Passenger?> passengers;
   Baggage baggage = Baggage.none;
-  final Map<String, String> seats = {};
+  final Map<String, List<String?>> _seats = {};
 
   List<Flight> get flights => [?outbound, ?inbound];
+  bool get hasPassengerDetails =>
+      passengers.every((passenger) => passenger?.isValid == true);
+  int priceFor(Flight flight) =>
+      (fare?.price(flight) ?? 0) * query.passengerCount;
   int get faresTotal =>
-      flights.fold(0, (total, flight) => total + (fare?.price(flight) ?? 0));
-  int get fees => flights.isEmpty ? 0 : 39900;
+      flights.fold(0, (total, flight) => total + priceFor(flight));
+  int get fees => flights.isEmpty ? 0 : 39900 * query.passengerCount;
   int get total => faresTotal + baggage.price + fees;
+
+  String? seatFor(Flight flight, int passenger) =>
+      _seats[flight.inventoryKey]?[passenger];
+
+  List<String> seatsFor(Flight flight) =>
+      _seats[flight.inventoryKey]?.whereType<String>().toList() ?? [];
+
+  void selectSeat(Flight flight, int passenger, String seat) {
+    final seats = _seats.putIfAbsent(
+      flight.inventoryKey,
+      () => List<String?>.filled(query.passengerCount, null),
+    );
+    if (seats.contains(seat)) return;
+    seats[passenger] = seat;
+  }
 
   void selectFlight(Flight flight, {required bool isReturn}) {
     final previous = isReturn ? inbound : outbound;
     if (previous?.inventoryKey == flight.inventoryKey) return;
-    if (previous != null) seats.remove(previous.inventoryKey);
+    if (previous != null) _seats.remove(previous.inventoryKey);
     if (isReturn) {
       inbound = flight;
     } else {
@@ -216,27 +247,33 @@ class Booking {
   Booking({
     required this.reference,
     required List<Flight> flights,
-    required Map<String, String> seats,
+    required Map<String, List<String>> seats,
     required this.fare,
-    required this.passenger,
+    required List<Passenger> passengers,
     required this.baggage,
     required this.total,
     required this.status,
   }) : flights = List.unmodifiable(flights),
-       seats = Map.unmodifiable(seats);
+       passengers = List.unmodifiable(passengers),
+       seats = Map.unmodifiable(
+         seats.map(
+           (key, values) => MapEntry(key, List<String>.unmodifiable(values)),
+         ),
+       );
 
   final String reference;
   final List<Flight> flights;
-  final Map<String, String> seats;
+  final Map<String, List<String>> seats;
   final Fare fare;
-  final Passenger passenger;
+  final List<Passenger> passengers;
   final Baggage baggage;
   final int total;
   TripStatus status;
 
   Flight get outbound => flights.first;
   Flight? get inbound => flights.length > 1 ? flights[1] : null;
-  String seatFor(Flight flight) => seats[flight.inventoryKey] ?? '—';
+  String seatLabel(Flight flight) =>
+      seats[flight.inventoryKey]?.join(', ') ?? '—';
 }
 
 class BookingException implements Exception {

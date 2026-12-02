@@ -27,7 +27,9 @@ ThemeData unionAirTheme() => ThemeData(
     displayColor: navy,
   ),
   splashFactory: NoSplash.splashFactory,
-  highlightColor: blue.withValues(alpha: .08),
+  highlightColor: blue.withValues(alpha: .18),
+  hoverColor: blue.withValues(alpha: .07),
+  focusColor: blue.withValues(alpha: .15),
   pageTransitionsTheme: PageTransitionsTheme(
     builders: {
       ...const PageTransitionsTheme().builders,
@@ -167,11 +169,13 @@ class Brand extends StatelessWidget {
     super.key,
     this.white = false,
     this.large = false,
+    this.compact = false,
     this.alignment = MainAxisAlignment.center,
   });
 
   final bool white;
   final bool large;
+  final bool compact;
   final MainAxisAlignment alignment;
 
   @override
@@ -180,12 +184,15 @@ class Brand extends StatelessWidget {
     child: Row(
       mainAxisAlignment: alignment,
       children: [
-        ArtIcon(white ? 'logo-white' : 'logo-blue', size: large ? 61 : 51),
+        ArtIcon(
+          white ? 'logo-white' : 'logo-blue',
+          size: compact ? 38 : (large ? 61 : 51),
+        ),
         SizedBox(width: large ? 16 : 9),
         Flexible(
           child: Copy(
             'UnionAir',
-            size: large ? 32 : 30,
+            size: compact ? 24 : (large ? 32 : 30),
             color: white ? Colors.white : blue,
             weight: FontWeight.w600,
           ),
@@ -203,7 +210,7 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 72,
+    height: usesDesktopLayout(context) ? 72 : 54,
     child: Row(
       children: [
         SizedBox(
@@ -218,6 +225,7 @@ class PageHeader extends StatelessWidget {
         ),
         Expanded(
           child: Brand(
+            compact: !usesDesktopLayout(context),
             alignment: usesDesktopLayout(context)
                 ? MainAxisAlignment.start
                 : MainAxisAlignment.center,
@@ -257,9 +265,9 @@ class AppPage extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(
               pagePadding.left,
-              pagePadding.top,
+              desktop ? pagePadding.top : 4,
               pagePadding.right,
-              16,
+              desktop ? 16 : 10,
             ),
             child: visibleHeader,
           ),
@@ -391,44 +399,107 @@ class ActionButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: PressFeedback(
+        shade: true,
         builder: (states) => outline
             ? OutlinedButton(
                 onPressed: onPressed,
                 statesController: states,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: color,
-                  backgroundColor: Colors.white,
-                  minimumSize: Size(0, height),
-                  shape: shape,
-                  side: BorderSide(
-                    color: onPressed == null ? borderColor : color,
-                  ),
-                  textStyle: textStyle,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                ),
+                style:
+                    OutlinedButton.styleFrom(
+                      foregroundColor: color,
+                      backgroundColor: Colors.white,
+                      minimumSize: Size(0, height),
+                      shape: shape,
+                      side: BorderSide(
+                        color: onPressed == null ? borderColor : color,
+                      ),
+                      textStyle: textStyle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                    ).copyWith(
+                      overlayColor: _interactionTint(
+                        color,
+                        shadeOnPress: false,
+                      ),
+                      splashFactory: NoSplash.splashFactory,
+                    ),
                 child: Text(label, textAlign: TextAlign.center),
               )
             : FilledButton(
                 onPressed: onPressed,
                 statesController: states,
-                style: FilledButton.styleFrom(
-                  backgroundColor: color,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFDEE7F1),
-                  disabledForegroundColor: muted,
-                  minimumSize: Size(0, height),
-                  shape: shape,
-                  textStyle: textStyle,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                ),
+                style:
+                    FilledButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFFDEE7F1),
+                      disabledForegroundColor: muted,
+                      minimumSize: Size(0, height),
+                      shape: shape,
+                      textStyle: textStyle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                    ).copyWith(
+                      overlayColor: _interactionTint(
+                        Colors.white,
+                        shadeOnPress: false,
+                      ),
+                      splashFactory: NoSplash.splashFactory,
+                    ),
                 child: Text(label, textAlign: TextAlign.center),
               ),
+      ),
+    );
+  }
+}
+
+WidgetStateProperty<Color?> _interactionTint(
+  Color color, {
+  bool shadeOnPress = true,
+}) => WidgetStateProperty.resolveWith((states) {
+  if (states.contains(WidgetState.disabled)) return null;
+  if (states.contains(WidgetState.pressed)) {
+    return shadeOnPress ? color.withValues(alpha: .18) : Colors.transparent;
+  }
+  if (states.contains(WidgetState.focused)) {
+    return color.withValues(alpha: .16);
+  }
+  if (states.contains(WidgetState.hovered)) {
+    return color.withValues(alpha: .09);
+  }
+  return null;
+});
+
+class TapSurface extends StatelessWidget {
+  const TapSurface({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.borderRadius = BorderRadius.zero,
+    this.tint = blue,
+  });
+
+  final VoidCallback? onTap;
+  final Widget child;
+  final BorderRadius borderRadius;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null) return child;
+    return PressFeedback(
+      pressedScale: .98,
+      builder: (states) => InkWell(
+        statesController: states,
+        onTap: onTap,
+        borderRadius: borderRadius,
+        overlayColor: _interactionTint(tint),
+        splashFactory: NoSplash.splashFactory,
+        child: child,
       ),
     );
   }
@@ -484,9 +555,14 @@ class Segments extends StatelessWidget {
                     child: Semantics(
                       selected: i == index,
                       button: true,
-                      child: InkWell(
+                      child: TapSurface(
                         borderRadius: BorderRadius.circular(30),
-                        onTap: () => onChange(i),
+                        tint: i == index ? Colors.white : blue,
+                        onTap: () {
+                          if (i == index) return;
+                          playSelectionFeedback();
+                          onChange(i);
+                        },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: 9,
@@ -517,12 +593,16 @@ class InfoTile extends StatelessWidget {
     this.value, {
     super.key,
     required this.icon,
+    this.placeholder,
+    this.compactText = false,
     this.onTap,
     this.trailing,
   });
 
   final String label;
-  final String value;
+  final String? value;
+  final String? placeholder;
+  final bool compactText;
   final String icon;
   final VoidCallback? onTap;
   final Widget? trailing;
@@ -531,7 +611,7 @@ class InfoTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: fieldColor,
     borderRadius: BorderRadius.circular(9),
-    child: InkWell(
+    child: TapSurface(
       onTap: onTap,
       borderRadius: BorderRadius.circular(9),
       child: Container(
@@ -546,8 +626,14 @@ class InfoTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Copy(label, size: 10, color: muted),
-                  Copy(value, size: 13),
+                  _fitText(Copy(label, size: 10, color: muted)),
+                  _fitText(
+                    Copy(
+                      value ?? placeholder ?? 'Seleccionar',
+                      size: 13,
+                      color: value == null ? muted : navy,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -557,6 +643,14 @@ class InfoTile extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _fitText(Widget child) => compactText
+      ? FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: child,
+        )
+      : child;
 }
 
 class StatusPill extends StatelessWidget {

@@ -64,60 +64,62 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF5F5F5),
-    body: LayoutBuilder(
-      builder: (context, constraints) {
-        if (usesDesktopLayout(context)) return _desktopLogin();
-        final scale = (constraints.maxWidth / 440).clamp(.72, 1.1);
-        final designHeight = math.max(constraints.maxHeight, 890 * scale);
-        final topInset = MediaQuery.viewPaddingOf(context).top;
-        return SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: designHeight),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'assets/login-background.webp',
-                    fit: BoxFit.fill,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: math.max(topInset, 34 * scale),
-                    bottom: 64 * scale,
-                  ),
-                  child: Column(
-                    children: [
-                      const Brand(white: true, large: true),
-                      SizedBox(
-                        height: math.max(
-                          160 * scale,
-                          designHeight * .406 - 95 * scale,
-                        ),
-                      ),
-                      Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 32 * scale),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            child: _loginForm(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
+      body: usesDesktopLayout(context)
+          ? _desktopLogin()
+          : _mobileLogin(context, constraints.biggest),
     ),
   );
+
+  Widget _mobileLogin(BuildContext context, Size viewport) {
+    final scale = (viewport.width / 440).clamp(.72, 1.1);
+    final designHeight = viewport.height;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: designHeight),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: Image.asset(
+                  'assets/login-background.webp',
+                  fit: BoxFit.fill,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(
+                top: math.max(topInset, 34 * scale),
+                bottom: 64 * scale,
+              ),
+              child: Column(
+                children: [
+                  const Brand(white: true, large: true),
+                  SizedBox(
+                    height: math.max(0.0, designHeight * .406 - 95 * scale),
+                  ),
+                  Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 32 * scale),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: _loginForm(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _desktopLogin() => ColoredBox(
     color: canvasColor,
@@ -310,6 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
           keyboardType: keyboard,
           obscureText: secret && !_showPassword,
           autofillHints: [autofill],
+          scrollPadding: const EdgeInsets.all(8),
           textInputAction: secret ? TextInputAction.done : TextInputAction.next,
           onFieldSubmitted: secret ? (_) => _submit() : null,
           onChanged: (_) {

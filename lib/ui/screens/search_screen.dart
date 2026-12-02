@@ -21,20 +21,32 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  Airport _origin = Airport.cali;
-  Airport _destination = Airport.bogota;
-  Cabin _cabin = Cabin.economy;
-  late DateTime _departure = widget.flights.demoDeparture;
-  late DateTime _return = widget.flights.demoReturn;
-  bool _roundTrip = true;
+  Airport? _origin;
+  Airport? _destination;
+  Cabin? _cabin;
+  DateTime? _departure;
+  DateTime? _return;
+  bool _roundTrip = false;
+  int? _passengers;
+  String? _searchError;
 
   Future<void> _chooseDate({required bool returning}) async {
     final today = widget.flights.today;
+    final departure = _departure;
+    if (returning && departure == null) {
+      _showSearchError('Selecciona primero la fecha de salida.');
+      return;
+    }
+    final firstDate = returning
+        ? DateTime(departure!.year, departure.month, departure.day + 1)
+        : today;
+    final lastDate = widget.flights.daysFromToday(returning ? 365 : 364);
+    final selectedDate = returning ? _return : departure;
     final date = await showDatePicker(
       context: context,
-      initialDate: returning ? _return : _departure,
-      firstDate: today,
-      lastDate: widget.flights.daysFromToday(365),
+      initialDate: selectedDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
       helpText: returning
           ? 'Selecciona la fecha de regreso'
           : 'Selecciona la fecha de salida',
@@ -45,14 +57,18 @@ class _SearchScreenState extends State<SearchScreen> {
         _return = date;
       } else {
         _departure = date;
+        if (_return case final previous? when !previous.isAfter(date)) {
+          _return = null;
+        }
       }
+      _searchError = null;
     });
   }
 
   Future<T?> _choose<T>(
     String title,
     List<T> options,
-    T current,
+    T? current,
     String Function(T) label,
   ) {
     Widget optionList(BuildContext context, {double top = 0}) => ListView(
@@ -108,6 +124,7 @@ class _SearchScreenState extends State<SearchScreen> {
       } else {
         _destination = selected;
       }
+      _searchError = null;
     });
   }
 
@@ -118,26 +135,68 @@ class _SearchScreenState extends State<SearchScreen> {
       _cabin,
       (cabin) => cabin.label,
     );
-    if (mounted && selected != null) setState(() => _cabin = selected);
+    if (!mounted || selected == null) return;
+    setState(() {
+      _cabin = selected;
+      _searchError = null;
+    });
+  }
+
+  Future<void> _choosePassengers() async {
+    final selected = await _choose(
+      'Pasajeros',
+      FlightQuery.passengerOptions,
+      _passengers,
+      FlightQuery.passengerLabel,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _passengers = selected;
+      _searchError = null;
+    });
   }
 
   void _swap() => setState(() {
     final previousOrigin = _origin;
     _origin = _destination;
     _destination = previousOrigin;
+    _searchError = null;
   });
 
+  void _showSearchError(String message) =>
+      setState(() => _searchError = message);
+
   void _search() {
+    final origin = _origin;
+    final destination = _destination;
+    final departure = _departure;
+    final cabin = _cabin;
+    final passengers = _passengers;
+    final roundTrip = _roundTrip;
+    final returnDate = _return;
+    if (origin == null || destination == null) {
+      _showSearchError('Selecciona el origen y el destino.');
+      return;
+    }
+    if (departure == null || (roundTrip && returnDate == null)) {
+      _showSearchError('Selecciona las fechas del viaje.');
+      return;
+    }
+    if (passengers == null || cabin == null) {
+      _showSearchError('Selecciona los pasajeros y la clase.');
+      return;
+    }
     final query = FlightQuery(
-      origin: _origin,
-      destination: _destination,
-      departure: _departure,
-      travelClass: _cabin,
-      returnDate: _roundTrip ? _return : null,
+      origin: origin,
+      destination: destination,
+      departure: departure,
+      travelClass: cabin,
+      passengerCount: passengers,
+      returnDate: roundTrip ? returnDate : null,
     );
     final problem = query.validate(widget.flights.today);
     if (problem != null) {
-      showMessage(context, problem);
+      _showSearchError(problem);
     } else {
       widget.onSearch(query);
     }
@@ -148,7 +207,11 @@ class _SearchScreenState extends State<SearchScreen> {
       _origin = offer.origin;
       _destination = offer.destination;
       _departure = offer.date;
+      _return = null;
       _roundTrip = false;
+      _cabin = Cabin.economy;
+      _passengers = 1;
+      _searchError = null;
     });
     _search();
   }
@@ -193,7 +256,10 @@ class _SearchScreenState extends State<SearchScreen> {
               Segments(
                 labels: const ['Solo ida', 'Ida y vuelta'],
                 index: _roundTrip ? 1 : 0,
-                onChange: (index) => setState(() => _roundTrip = index == 1),
+                onChange: (index) => setState(() {
+                  _roundTrip = index == 1;
+                  _searchError = null;
+                }),
               ),
               const SizedBox(height: 10),
               Stack(
@@ -203,14 +269,16 @@ class _SearchScreenState extends State<SearchScreen> {
                     children: [
                       InfoTile(
                         'Origen',
-                        _origin.label,
+                        _origin?.label,
+                        placeholder: 'Elige una ciudad',
                         icon: 'takeoff',
                         onTap: () => _chooseAirport(origin: true),
                       ),
                       const SizedBox(height: 7),
                       InfoTile(
                         'Destino',
-                        _destination.label,
+                        _destination?.label,
+                        placeholder: 'Elige una ciudad',
                         icon: 'landing',
                         onTap: () => _chooseAirport(origin: false),
                       ),
@@ -225,7 +293,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       child: IconButton(
                         tooltip: 'Intercambiar origen y destino',
-                        onPressed: _swap,
+                        onPressed: _origin == null && _destination == null
+                            ? null
+                            : _swap,
                         constraints: const BoxConstraints(
                           minWidth: 32,
                           minHeight: 32,
@@ -234,11 +304,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         style: IconButton.styleFrom(
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        icon: const Icon(
-                          Icons.swap_vert,
-                          color: blue,
-                          size: 19,
-                        ),
+                        icon: const Icon(Icons.swap_vert, size: 19),
                       ),
                     ),
                   ),
@@ -248,14 +314,16 @@ class _SearchScreenState extends State<SearchScreen> {
               _fieldPair(
                 InfoTile(
                   'Salida',
-                  dateLabel(_departure, weekday: true, year: true),
+                  _travelDateLabel(_departure),
+                  placeholder: 'Elige una fecha',
                   icon: 'calendar',
                   onTap: () => _chooseDate(returning: false),
                 ),
                 _roundTrip
                     ? InfoTile(
                         'Regreso',
-                        dateLabel(_return, weekday: true, year: true),
+                        _travelDateLabel(_return),
+                        placeholder: 'Elige una fecha',
                         icon: 'calendar',
                         onTap: () => _chooseDate(returning: true),
                       )
@@ -265,25 +333,32 @@ class _SearchScreenState extends State<SearchScreen> {
               _fieldPair(
                 InfoTile(
                   'Pasajeros',
-                  '1 adulto',
+                  _passengers == null
+                      ? null
+                      : FlightQuery.passengerLabel(_passengers!),
                   icon: 'user',
-                  onTap: () => _choose(
-                    'Pasajeros',
-                    ['1 adulto'],
-                    '1 adulto',
-                    (value) => value,
-                  ),
+                  compactText: true,
+                  onTap: _choosePassengers,
                   trailing: const Icon(Icons.keyboard_arrow_down, size: 18),
                 ),
                 InfoTile(
                   'Clase',
-                  _cabin.label,
+                  _cabin?.label,
                   icon: 'seat',
+                  compactText: true,
                   onTap: _chooseCabin,
                   trailing: const Icon(Icons.keyboard_arrow_down, size: 18),
                 ),
+                keepLabelsTogether: true,
               ),
               const SizedBox(height: 11),
+              if (_searchError case final message?) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Copy(message, size: 12, color: danger),
+                ),
+                const SizedBox(height: 8),
+              ],
               ActionButton('Buscar vuelos', _search),
             ],
           ),
@@ -297,7 +372,14 @@ class _SearchScreenState extends State<SearchScreen> {
     ),
   );
 
-  Widget _fieldPair(Widget first, Widget? second) {
+  String? _travelDateLabel(DateTime? date) =>
+      date == null ? null : dateLabel(date, weekday: true, year: true);
+
+  Widget _fieldPair(
+    Widget first,
+    Widget? second, {
+    bool keepLabelsTogether = false,
+  }) {
     final horizontal = Row(
       children: [
         Expanded(child: first),
@@ -307,10 +389,14 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
       ],
     );
-    if (!usesDesktopLayout(context) || second == null) return horizontal;
+    final desktop = usesDesktopLayout(context);
+    if (second == null || (!desktop && !keepLabelsTogether)) return horizontal;
+
+    final textScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+    final minWidth = (desktop ? 310 : 265) * textScale.clamp(1.0, 2.0);
 
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth >= 310
+      builder: (context, constraints) => constraints.maxWidth >= minWidth
           ? horizontal
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -348,7 +434,7 @@ class _OfferCard extends StatelessWidget {
     color: Colors.white,
     clipBehavior: Clip.antiAlias,
     borderRadius: BorderRadius.circular(15),
-    child: InkWell(
+    child: TapSurface(
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
