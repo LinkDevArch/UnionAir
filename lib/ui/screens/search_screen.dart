@@ -1,9 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/flight_service.dart';
-import '../../domain/travel.dart';
-import '../design.dart';
-import '../motion.dart';
+import '../../domain/airport.dart';
+import '../../domain/cabin.dart';
+import '../../domain/flight_query.dart';
+import '../../domain/offer.dart';
+import '../animations/motion.dart';
+import '../formatters/display_formatters.dart';
+import '../layout/app_page.dart';
+import '../layout/page_header.dart';
+import '../layout/responsive.dart';
+import '../theme/colors.dart';
+import '../widgets/action_button.dart';
+import '../widgets/art_icon.dart';
+import '../widgets/copy.dart';
+import '../widgets/heading.dart';
+import '../widgets/info_tile.dart';
+import '../widgets/panel.dart';
+import '../widgets/segments.dart';
+import '../widgets/tap_surface.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({

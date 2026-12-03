@@ -1,5 +1,3 @@
-import '../domain/travel.dart';
-
 class SessionService {
   final List<({String email, String password})> _accounts = [
     (email: 'demo@unionair.com', password: 'UnionAir2026'),
@@ -18,11 +16,7 @@ class SessionService {
 
   bool register(String address, String password) {
     final normalized = address.trim().toLowerCase();
-    if (!Passenger.validEmail(normalized) ||
-        password.length < 8 ||
-        _accounts.any((account) => account.email == normalized)) {
-      return false;
-    }
+    if (hasAccount(normalized)) return false;
     _accounts.add((email: normalized, password: password));
     return true;
   }

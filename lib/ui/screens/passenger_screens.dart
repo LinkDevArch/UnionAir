@@ -1,9 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/booking_service.dart';
-import '../../domain/travel.dart';
-import '../design.dart';
-import '../motion.dart';
+import '../../domain/baggage.dart';
+import '../../domain/booking_draft.dart';
+import '../../domain/passenger.dart';
+import '../feedback/selection_feedback.dart';
+import '../formatters/display_formatters.dart';
+import '../layout/app_page.dart';
+import '../layout/responsive.dart';
+import '../theme/colors.dart';
+import '../widgets/action_button.dart';
+import '../widgets/art_icon.dart';
+import '../widgets/copy.dart';
+import '../widgets/heading.dart';
+import '../widgets/info_tile.dart';
+import '../widgets/label_value.dart';
+import '../widgets/panel.dart';
+import '../widgets/segments.dart';
+import '../widgets/status_pill.dart';
+import '../widgets/tap_surface.dart';
 
 class SeatScreen extends StatefulWidget {
   const SeatScreen({
@@ -491,14 +506,14 @@ class _PassengerScreenState extends State<PassengerScreen> {
           'Nombres',
           'Ana',
           traveler.first,
-          (value) => value.length >= 2,
+          (value) => value.isNotEmpty,
           'Ingresa los nombres.',
         ),
         _field(
           'Apellidos',
           'Torres',
           traveler.last,
-          (value) => value.length >= 2,
+          (value) => value.isNotEmpty,
           'Ingresa los apellidos.',
         ),
         _field(
@@ -506,7 +521,7 @@ class _PassengerScreenState extends State<PassengerScreen> {
           'Número de documento',
           traveler.document,
           Passenger.validDocument,
-          'Ingresa entre 5 y 20 letras o números.',
+          'Ingresa el documento.',
         ),
         _field(
           'Correo electrónico',
@@ -521,7 +536,7 @@ class _PassengerScreenState extends State<PassengerScreen> {
           '+57 300 555 0100',
           traveler.phone,
           Passenger.validPhone,
-          'Ingresa un teléfono válido.',
+          'Ingresa el teléfono.',
           keyboard: TextInputType.phone,
           last: index == _travelers.length - 1,
         ),

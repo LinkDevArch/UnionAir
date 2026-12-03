@@ -1,9 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/flight_service.dart';
-import '../../domain/travel.dart';
-import '../design.dart';
-import '../motion.dart';
+import '../../domain/booking_draft.dart';
+import '../../domain/fare.dart';
+import '../../domain/flight.dart';
+import '../feedback/ask_confirmation.dart';
+import '../feedback/selection_feedback.dart';
+import '../formatters/display_formatters.dart';
+import '../layout/app_page.dart';
+import '../layout/page_header.dart';
+import '../layout/responsive.dart';
+import '../theme/colors.dart';
+import '../widgets/action_button.dart';
+import '../widgets/art_icon.dart';
+import '../widgets/copy.dart';
+import '../widgets/heading.dart';
+import '../widgets/panel.dart';
+import '../widgets/segments.dart';
+import '../widgets/status_pill.dart';
 
 class FlightResultsScreen extends StatefulWidget {
   const FlightResultsScreen({
@@ -456,7 +470,8 @@ class _FareScreenState extends State<FareScreen> {
               padding: const EdgeInsets.only(bottom: 14),
               child: _FareCard(
                 fare: fare,
-                price: fare.price(outbound) * draft.query.passengerCount,
+                price:
+                    fare.price(outbound.basePrice) * draft.query.passengerCount,
                 selected: draft.fare == fare,
                 onSelect: () => setState(() => draft.fare = fare),
               ),

@@ -1,4 +1,13 @@
-import '../domain/travel.dart';
+import '../domain/airport.dart';
+import '../domain/baggage.dart';
+import '../domain/booking.dart';
+import '../domain/booking_draft.dart';
+import '../domain/booking_exception.dart';
+import '../domain/cabin.dart';
+import '../domain/fare.dart';
+import '../domain/flight.dart';
+import '../domain/passenger.dart';
+import '../domain/trip_status.dart';
 import 'flight_service.dart';
 
 class BookingService {
@@ -6,8 +15,6 @@ class BookingService {
 
   final FlightService flights;
   final List<({String account, Booking booking})> _bookings = [];
-  final Map<BookingDraft, ({String account, Booking booking})>
-  _confirmedDrafts = {};
   static const cabinRows = 10;
   static const cabinColumns = ['A', 'B', 'C', 'D'];
   static const _occupied = ['1D', '2A', '3C', '4B', '5A', '5D', '8B', '9C'];
@@ -19,8 +26,7 @@ class BookingService {
   );
 
   bool isSeatAvailable(Flight flight, String seat) {
-    final match = RegExp(r'^([1-9]|10)[A-D]$').hasMatch(seat);
-    if (!match || _occupied.contains(seat)) return false;
+    if (_occupied.contains(seat)) return false;
     return !_bookings.any(
       (entry) =>
           entry.booking.status != TripStatus.canceled &&
@@ -29,23 +35,8 @@ class BookingService {
   }
 
   Booking confirm(BookingDraft draft, String account) {
-    final confirmed = _confirmedDrafts[draft];
-    if (confirmed != null) {
-      if (confirmed.account != account) {
-        throw const BookingException('La reserva pertenece a otra cuenta.');
-      }
-      return confirmed.booking;
-    }
-
-    final problem = draft.query.validate(flights.today);
-    if (problem != null) throw BookingException(problem);
-    if (!_matches(draft.outbound, flights.search(draft.query)) ||
-        (draft.query.roundTrip &&
-            !_matches(
-              draft.inbound,
-              flights.search(draft.query, returning: true),
-            )) ||
-        (!draft.query.roundTrip && draft.inbound != null)) {
+    if (draft.outbound == null ||
+        (draft.query.roundTrip && draft.inbound == null)) {
       throw const BookingException(
         'Selecciona los vuelos de todos los trayectos.',
       );
@@ -58,7 +49,7 @@ class BookingService {
     final seats = <String, List<String>>{};
     for (final flight in draft.flights) {
       final assigned = draft.seatsFor(flight);
-      if (assigned.toSet().length != draft.query.passengerCount ||
+      if (assigned.length != draft.query.passengerCount ||
           assigned.any((seat) => !isSeatAvailable(flight, seat))) {
         throw const BookingException(
           'Elige un asiento disponible por pasajero y trayecto.',
@@ -67,10 +58,7 @@ class BookingService {
       seats[flight.inventoryKey] = assigned;
     }
 
-    final index = _confirmedDrafts.length;
-    final reference = index == 0
-        ? 'UA-4K82P'
-        : 'UA-${(2120000 + index).toRadixString(36).toUpperCase()}';
+    final reference = 'UA-${1000 + _bookings.length}';
     final booking = Booking(
       reference: reference,
       flights: draft.flights,
@@ -83,13 +71,8 @@ class BookingService {
     );
     final entry = (account: account, booking: booking);
     _bookings.insert(0, entry);
-    _confirmedDrafts[draft] = entry;
     return booking;
   }
-
-  bool _matches(Flight? selected, List<Flight> options) =>
-      selected != null &&
-      options.any((flight) => flight.inventoryKey == selected.inventoryKey);
 
   bool canCancel(Booking booking) =>
       (booking.status == TripStatus.confirmed ||

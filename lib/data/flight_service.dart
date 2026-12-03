@@ -1,4 +1,9 @@
-import '../domain/travel.dart';
+import '../domain/airport.dart';
+import '../domain/cabin.dart';
+import '../domain/fare.dart';
+import '../domain/flight.dart';
+import '../domain/flight_query.dart';
+import '../domain/offer.dart';
 
 class FlightService {
   FlightService({DateTime? today}) : today = dateOnly(today ?? DateTime.now());
@@ -62,7 +67,7 @@ class FlightService {
 
   List<Flight> search(FlightQuery query, {bool returning = false}) {
     final date = returning ? query.returnDate : query.departure;
-    if (date == null || query.validate(today) != null) return [];
+    if (date == null) return [];
     final origin = returning ? query.destination : query.origin;
     final destination = returning ? query.origin : query.destination;
     final route = _routes
